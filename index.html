@@ -1,0 +1,124 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C-C-Chess</title>
+<style>
+body {
+  background:#151b25;
+  color:white;
+  font-family:Arial,sans-serif;
+  text-align:center;
+  padding:15px;
+}
+h1 {font-size:32px}
+#board {
+  display:grid;
+  grid-template-columns:repeat(8,1fr);
+  width:min(94vw,520px);
+  margin:20px auto;
+  border:5px solid #303b49;
+}
+.square {
+  aspect-ratio:1;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  font-size:clamp(25px,8vw,48px);
+  cursor:pointer;
+  padding:0;
+  border:0;
+}
+.light {background:#eee3cc}
+.dark {background:#789078}
+.selected {outline:4px solid #facc15;outline-offset:-4px}
+button.control {
+  padding:12px 20px;
+  border:0;
+  border-radius:9px;
+  background:#818cf8;
+  font-weight:bold;
+  margin:5px;
+}
+#status {font-size:18px}
+</style>
+</head>
+<body>
+<h1>C-C-Chess</h1>
+<p id="status">White to move</p>
+<div id="board"></div>
+<button class="control" onclick="newGame()">New Game</button>
+<button class="control" onclick="flip()">Flip Board</button>
+<p>Tap one of your pieces, then tap a square to move it.</p>
+
+<script>
+const symbols = {
+ wK:"♔",wQ:"♕",wR:"♖",wB:"♗",wN:"♘",wP:"♙",
+ bK:"♚",bQ:"♛",bR:"♜",bB:"♝",bN:"♞",bP:"♟"
+};
+
+let board,turn="w",selected=null,flipped=false;
+
+function newGame(){
+ board=[
+ ["bR","bN","bB","bQ","bK","bB","bN","bR"],
+ Array(8).fill("bP"),
+ Array(8).fill(null),
+ Array(8).fill(null),
+ Array(8).fill(null),
+ Array(8).fill(null),
+ Array(8).fill("wP"),
+ ["wR","wN","wB","wQ","wK","wB","wN","wR"]
+ ];
+ turn="w";selected=null;render();
+}
+
+function render(){
+ const el=document.getElementById("board");
+ el.innerHTML="";
+ for(let i=0;i<8;i++){
+  for(let j=0;j<8;j++){
+   let r=flipped?7-i:i,c=flipped?7-j:j;
+   let sq=document.createElement("button");
+   sq.className="square "+((r+c)%2?"dark":"light");
+   sq.textContent=board[r][c]?symbols[board[r][c]]:"";
+   if(selected&&selected.r===r&&selected.c===c)
+    sq.classList.add("selected");
+   sq.onclick=()=>tap(r,c);
+   el.appendChild(sq);
+  }
+ }
+ document.getElementById("status").textContent=
+ (turn==="w"?"White":"Black")+" to move";
+}
+
+function tap(r,c){
+ let piece=board[r][c];
+ if(!selected){
+  if(piece&&piece[0]===turn)selected={r,c};
+ }else{
+  let old=board[selected.r][selected.c];
+  if(piece&&piece[0]===turn){
+   selected={r,c};
+  }else if(selected.r===r&&selected.c===c){
+   selected=null;
+  }else{
+   board[r][c]=old;
+   board[selected.r][selected.c]=null;
+   selected=null;
+   turn=turn==="w"?"b":"w";
+  }
+ }
+ render();
+}
+
+function flip(){
+ flipped=!flipped;render();
+}
+
+newGame();
+</script>
+</body>
+</html>
