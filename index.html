@@ -5,411 +5,322 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>C-C-Chess</title>
-
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
-
 <style>
 *{box-sizing:border-box}
-
-body{
- margin:0;
- background:#302e2b;
- color:white;
- font-family:Arial,sans-serif;
-}
-
-header{
- background:#262421;
- padding:18px;
- display:flex;
- justify-content:space-between;
- align-items:center;
-}
-
-header h1{margin:0;font-size:25px}
-
-main{
- max-width:1050px;
- margin:auto;
- padding:18px;
-}
-
-.layout{
- display:grid;
- grid-template-columns:minmax(0,600px) minmax(190px,1fr);
- gap:22px;
-}
-
-.board{
- display:grid;
- grid-template-columns:repeat(8,1fr);
- width:100%;
- border:5px solid #25231f;
- box-shadow:0 8px 25px #0006;
-}
-
-.square{
- aspect-ratio:1;
- position:relative;
- display:flex;
- align-items:center;
- justify-content:center;
- cursor:pointer;
-}
-
-.light{background:#eeeed2}
-.dark{background:#769656}
-
-.square img{
- width:94%;
- height:94%;
- object-fit:contain;
- pointer-events:none;
- z-index:1;
-}
-
-.selected{
- box-shadow:inset 0 0 0 5px #f6d743;
-}
-
-.dot{
- position:absolute;
- width:25%;
- height:25%;
- border-radius:50%;
- background:#0005;
-}
-
-.capture{
- position:absolute;
- inset:0;
- border:5px solid #0005;
- border-radius:50%;
-}
-
-.panel{
- background:#262421;
- border-radius:10px;
- padding:17px;
- height:max-content;
-}
-
-.panel h2{
- font-size:19px;
- margin-top:0;
-}
-
-#status{
- font-size:18px;
- font-weight:bold;
- line-height:1.4;
-}
-
-#details{
- color:#ccc;
- line-height:1.5;
-}
-
-button{
- border:0;
- border-radius:7px;
- background:#81a64b;
- color:white;
- padding:12px 15px;
- font-weight:bold;
- font-size:14px;
- cursor:pointer;
-}
-
-.controls{
- display:flex;
- gap:8px;
- flex-wrap:wrap;
- margin-top:15px;
-}
-
-.controls button:nth-child(2){background:#555}
-.controls button:nth-child(3){background:#555}
-
-#history{
- line-height:1.7;
- overflow-wrap:anywhere;
- color:#ddd;
-}
-
-#captured{
- font-size:25px;
- letter-spacing:3px;
-}
-
-footer{
- color:#aaa;
- text-align:center;
- padding:20px;
- font-size:12px;
-}
-
-@media(max-width:700px){
- .layout{grid-template-columns:1fr}
- main{padding:10px}
- .panel{margin-top:5px}
-}
+body{margin:0;background:#302e2b;color:#eee;font-family:Arial,sans-serif}
+header{background:#262421;padding:17px;text-align:center}
+h1{margin:0;font-size:27px}
+main{max-width:1000px;margin:auto;padding:15px}
+.layout{display:grid;grid-template-columns:minmax(0,600px) minmax(190px,1fr);gap:18px}
+#board{width:100%;aspect-ratio:1;display:grid;grid-template-columns:repeat(8,1fr);border:5px solid #262421}
+.square{position:relative;display:flex;align-items:center;justify-content:center;aspect-ratio:1}
+.light{background:#eeeed2}.dark{background:#769656}
+.square.selected{background:#f6f669}
+.square.target:after{content:"";width:27%;height:27%;border-radius:50%;background:#0005;position:absolute}
+.square img{width:91%;height:91%;object-fit:contain;z-index:1;pointer-events:none}
+.square span{position:absolute;bottom:2px;left:3px;font-size:10px;color:#555}
+.panel{background:#262421;border-radius:7px;padding:14px;margin-bottom:13px}
+.panel h2{font-size:17px;margin:0 0 10px}
+button{background:#769656;color:white;border:0;border-radius:5px;padding:10px 13px;margin:3px;cursor:pointer;font-weight:bold}
+button:hover{filter:brightness(1.15)}
+#status{font-weight:bold;margin-bottom:10px}
+#history{max-height:180px;overflow:auto;font-size:13px;line-height:1.8}
+.captured-row{display:flex;flex-wrap:wrap;gap:4px;min-height:35px}
+.captured-row img{width:29px;height:29px;object-fit:contain}
+.small-label{font-size:12px;color:#aaa;margin:8px 0 4px}
+.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:10px}
+.custom-card{background:#393632;border-radius:7px;padding:9px;text-align:center}
+.custom-card svg{width:75px;height:90px;display:block;margin:auto}
+.custom-card strong{font-size:13px}
+.direction-demo{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;margin-top:8px}
+.direction-demo svg{width:47px;height:55px;background:#eee;border-radius:4px}
+@media(max-width:700px){.layout{grid-template-columns:1fr}main{padding:9px}}
 </style>
 </head>
-
 <body>
-
-<header>
- <h1>C-C-Chess</h1>
- <span>Version 2</span>
-</header>
-
+<header><h1>C-C-Chess</h1></header>
 <main>
- <div class="layout">
+<div class="layout">
+<section>
+<div id="board"></div>
+<div class="panel">
+<div id="status">White to move</div>
+<button onclick="undoMove()">Undo</button>
+<button onclick="resetGame()">New Game</button>
+<button onclick="flipBoard()">Flip Board</button>
+</div>
+</section>
+<aside>
+<div class="panel">
+<h2>Captured White Pieces</h2>
+<div id="capturedWhite" class="captured-row"></div>
+<div class="small-label">Pieces captured by Black</div>
+</div>
+<div class="panel">
+<h2>Captured Black Pieces</h2>
+<div id="capturedBlack" class="captured-row"></div>
+<div class="small-label">Pieces captured by White</div>
+</div>
+<div class="panel">
+<h2>Move History</h2>
+<div id="history">No moves yet.</div>
+</div>
+</aside>
+</div>
 
-  <section>
-   <div id="board" class="board"></div>
-
-   <div class="controls">
-    <button onclick="resetGame()">New Game</button>
-    <button onclick="undoMove()">Undo</button>
-    <button onclick="flipBoard()">Flip Board</button>
-   </div>
-  </section>
-
-  <aside class="panel">
-   <h2>Game Status</h2>
-   <p id="status">White to move</p>
-   <p id="details">Select a piece to see its legal moves.</p>
-
-   <hr>
-
-   <h2>Captured Pieces</h2>
-   <p id="captured">None</p>
-
-   <hr>
-
-   <h2>Move History</h2>
-   <p id="history">No moves yet.</p>
-  </aside>
-
- </div>
+<div class="panel">
+<h2>Custom Piece Designs</h2>
+<div class="gallery" id="gallery"></div>
+<h2 style="margin-top:18px">Crusader Shield Direction</h2>
+<p style="font-size:13px;color:#bbb">The shield artwork can face the direction of the Crusader's most recent move.</p>
+<div class="direction-demo" id="directionDemo"></div>
+</div>
 </main>
-
-<footer>
- C-C-Chess · Your rules. Your board.
-</footer>
 
 <script>
 const game = new Chess();
-
 let selected = null;
 let targets = [];
 let flipped = false;
 
-const boardElement = document.getElementById("board");
+const pieceBase =
+"https://chessboardjs.com/img/chesspieces/wikipedia/";
 
-const pieceImages = {
- wp:"wP",wn:"wN",wb:"wB",wr:"wR",wq:"wQ",wk:"wK",
- bp:"bP",bn:"bN",bb:"bB",br:"bR",bq:"bQ",bk:"bK"
+const imageNames = {
+wp:"wP",wn:"wN",wb:"wB",wr:"wR",wq:"wQ",wk:"wK",
+bp:"bP",bn:"bN",bb:"bB",br:"bR",bq:"bQ",bk:"bK"
 };
 
-const pieceSymbols = {
- wp:"♙",wn:"♘",wb:"♗",wr:"♖",wq:"♕",wk:"♔",
- bp:"♟",bn:"♞",bb:"♝",br:"♜",bq:"♛",bk:"♚"
+const pieceNames = {
+p:"Pawn",n:"Knight",b:"Bishop",r:"Rook",q:"Queen",k:"King"
 };
+
+const files = ["a","b","c","d","e","f","g","h"];
+const ranks = ["8","7","6","5","4","3","2","1"];
+
+function customSVG(type,color="white",facing="up"){
+  const fill = color==="white" ? "#f5f0df" : "#292929";
+  const stroke = color==="white" ? "#252525" : "#e5dfce";
+  const common = `fill="${fill}" stroke="${stroke}" stroke-width="3" stroke-linejoin="round"`;
+  const base = `<ellipse cx="50" cy="91" rx="32" ry="6" ${common}/>`;
+  let figure = "";
+
+  if(type==="apostle"){
+    figure = `
+    <path d="M50 12 L50 22 M40 17 L60 17" ${common}/>
+    <circle cx="50" cy="27" r="11" ${common}/>
+    <path d="M39 40 Q50 34 61 40 L72 83 L28 83 Z" ${common}/>
+    <path d="M39 48 L24 73 M61 48 L76 73" fill="none" stroke="${stroke}" stroke-width="5" stroke-linecap="round"/>
+    <path d="M50 42 L50 79" fill="none" stroke="${stroke}" stroke-width="2"/>`;
+  }
+  else if(type==="crusader"){
+    const rotations = {
+      up:0,upRight:45,right:90,downRight:135,
+      down:180,downLeft:225,left:270,upLeft:315
+    };
+    const angle = rotations[facing] ?? 0;
+    figure = `
+    <circle cx="50" cy="23" r="10" ${common}/>
+    <path d="M39 37 L61 37 L68 75 L32 75 Z" ${common}/>
+    <path d="M39 42 L25 67 M61 42 L75 67" fill="none" stroke="${stroke}" stroke-width="6" stroke-linecap="round"/>
+    <path d="M36 75 L32 87 M64 75 L68 87" fill="none" stroke="${stroke}" stroke-width="7"/>
+    <g transform="rotate(${angle} 50 56)">
+      <path d="M50 39 L63 47 L61 66 Q50 78 39 66 L37 47 Z"
+      fill="${color==="white"?"#b7b19e":"#8a8a8a"}" stroke="${stroke}" stroke-width="3"/>
+      <path d="M50 44 L50 69 M41 56 L59 56" stroke="${stroke}" stroke-width="2"/>
+    </g>`;
+  }
+  else if(type==="necromancer"){
+    figure = `
+    <path d="M50 12 L50 23 M38 20 L62 20" ${common}/>
+    <circle cx="50" cy="29" r="9" ${common}/>
+    <path d="M39 40 L61 40 L71 83 L29 83 Z" ${common}/>
+    <circle cx="50" cy="53" r="3" fill="${stroke}"/>
+    <circle cx="43" cy="64" r="3" fill="${stroke}"/>
+    <circle cx="57" cy="64" r="3" fill="${stroke}"/>`;
+  }
+  else if(type==="bomber"){
+    figure = `
+    <circle cx="50" cy="40" r="16" ${common}/>
+    <path d="M45 24 Q38 13 48 10 Q57 8 56 18" fill="none" stroke="${stroke}" stroke-width="4"/>
+    <path d="M50 57 L50 81 L35 81 L35 88 L65 88 L65 81 L50 81" ${common}/>`;
+  }
+  else if(type==="fortress"){
+    figure = `
+    <path d="M27 38 L27 22 L39 22 L39 31 L50 31 L50 22 L62 22 L62 31 L73 31 L73 22 L85 22 L85 38 Z" ${common}/>
+    <path d="M31 39 L69 39 L74 84 L26 84 Z" ${common}/>
+    <path d="M40 52 L40 72 M60 52 L60 72" stroke="${stroke}" stroke-width="4"/>`;
+  }
+  return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">${base}${figure}</svg>`;
+}
+
+// Stores the direction of a Crusader's last move.
+// Directions are named from the Crusader's perspective on the board.
+function getMoveDirection(from,to){
+  const dx = to.charCodeAt(0)-from.charCodeAt(0);
+  const dy = Number(to[1])-Number(from[1]);
+  if(dx===0 && dy<0) return "up";
+  if(dx>0 && dy<0) return "upRight";
+  if(dx>0 && dy===0) return "right";
+  if(dx>0 && dy>0) return "downRight";
+  if(dx===0 && dy>0) return "down";
+  if(dx<0 && dy>0) return "downLeft";
+  if(dx<0 && dy===0) return "left";
+  if(dx<0 && dy<0) return "upLeft";
+  return "up";
+}
+
+// Custom piece artwork gallery
+function renderGallery(){
+  const pieces = [
+    ["apostle","Apostle"],
+    ["crusader","Crusader"],
+    ["necromancer","Necromancer"],
+    ["bomber","Bomber"],
+    ["fortress","Fortress"]
+  ];
+  document.getElementById("gallery").innerHTML = pieces.map(([type,name])=>`
+    <div class="custom-card">
+      ${customSVG(type,"white")}
+      <strong>${name}</strong>
+    </div>
+  `).join("");
+
+  const directions = [
+    "up","upRight","right","downRight",
+    "down","downLeft","left","upLeft"
+  ];
+  document.getElementById("directionDemo").innerHTML =
+    directions.map(direction=>customSVG("crusader","white",direction)).join("");
+}
 
 function renderBoard(){
- boardElement.innerHTML="";
+  const board = document.getElementById("board");
+  board.innerHTML = "";
+  const rowOrder = flipped ? [...ranks].reverse() : ranks;
+  const colOrder = flipped ? [...files].reverse() : files;
 
- const position=game.board();
+  rowOrder.forEach((rank,r)=>{
+    colOrder.forEach((file,c)=>{
+      const square = file+rank;
+      const element = document.createElement("div");
+      element.className = "square "+((r+c)%2===0?"light":"dark");
+      if(selected===square) element.classList.add("selected");
+      if(targets.includes(square)) element.classList.add("target");
 
- for(let r=0;r<8;r++){
-  for(let c=0;c<8;c++){
-
-   const rr=flipped?7-r:r;
-   const cc=flipped?7-c:c;
-
-   const piece=position[rr][cc];
-   const squareName="abcdefgh"[cc]+(8-rr);
-
-   const square=document.createElement("div");
-
-   square.className="square "+
-    ((rr+cc)%2===0?"light":"dark");
-
-   if(selected===squareName){
-    square.classList.add("selected");
-   }
-
-   if(targets.includes(squareName)){
-    const marker=document.createElement("div");
-    marker.className=piece?"capture":"dot";
-    square.appendChild(marker);
-   }
-
-   if(piece){
-    const img=document.createElement("img");
-
-    const key=piece.color+piece.type;
-
-    img.src=
-     "https://chessboardjs.com/img/chesspieces/wikipedia/"+
-     pieceImages[key]+".png";
-
-    img.alt=key;
-    img.onerror=()=>{
-     img.remove();
-     square.textContent=pieceSymbols[key];
-    };
-
-    square.appendChild(img);
-   }
-
-   square.onclick=()=>handleSquare(squareName);
-
-   boardElement.appendChild(square);
-  }
- }
-
- updateInformation();
+      const piece = game.get(square);
+      if(piece){
+        const img = document.createElement("img");
+        img.src = pieceBase+imageNames[piece.color+piece.type]+".png";
+        img.alt = piece.color+" "+pieceNames[piece.type];
+        element.appendChild(img);
+      }
+      element.onclick = ()=>handleSquare(square);
+      board.appendChild(element);
+    });
+  });
+  updateInformation();
 }
 
 function handleSquare(square){
- if(game.game_over())return;
+  if(selected && targets.includes(square)){
+    let move = null;
+    const piece = game.get(selected);
+    let promotion = "q";
 
- const piece=game.get(square);
+    if(piece && piece.type==="p" &&
+       (square[1]==="1" || square[1]==="8")){
+      const choice = prompt("Promote to: Queen (q), Rook (r), Bishop (b), or Knight (n)","q");
+      promotion = ["q","r","b","n"].includes((choice||"q").toLowerCase())
+        ? choice.toLowerCase() : "q";
+    }
 
- if(selected && targets.includes(square)){
+    try{
+      move = game.move({from:selected,to:square,promotion});
+    }catch(e){move=null;}
 
-  let promotion="q";
-
-  if(game.get(selected)?.type==="p" &&
-    (square[1]==="8" || square[1]==="1")){
-
-   promotion=(prompt(
-    "Promote to Queen (q), Rook (r), Bishop (b), or Knight (n)?",
-    "q"
-   )||"q").toLowerCase();
-
-   if(!["q","r","b","n"].includes(promotion)){
-    promotion="q";
-   }
+    selected=null;
+    targets=[];
+    renderBoard();
+    return;
   }
 
-  try{
-   game.move({
-    from:selected,
-    to:square,
-    promotion:promotion
-   });
-  }catch(error){}
-
-  selected=null;
-  targets=[];
+  const piece = game.get(square);
+  if(piece && piece.color===game.turn()){
+    selected=square;
+    targets=game.moves({square,verbose:true}).map(m=>m.to);
+  }else{
+    selected=null;
+    targets=[];
+  }
   renderBoard();
-  return;
- }
+}
 
- if(piece && piece.color===game.turn()){
-  selected=square;
+function capturedFromHistory(){
+  const history = game.history({verbose:true});
+  const captured = {w:[],b:[]};
 
-  targets=game.moves({
-   square:square,
-   verbose:true
-  }).map(move=>move.to);
+  history.forEach(move=>{
+    if(move.captured){
+      const capturedColor = move.color==="w"?"b":"w";
+      captured[capturedColor].push(move.captured);
+    }
+  });
+  return captured;
+}
 
- }else{
-  selected=null;
-  targets=[];
- }
-
- renderBoard();
+function renderCaptured(containerId,pieces,color){
+  const container=document.getElementById(containerId);
+  container.innerHTML="";
+  pieces.forEach(type=>{
+    const img=document.createElement("img");
+    img.src=pieceBase+imageNames[color+type]+".png";
+    img.alt=pieceNames[type];
+    img.title=pieceNames[type];
+    container.appendChild(img);
+  });
 }
 
 function updateInformation(){
+  const status=document.getElementById("status");
+  let message=game.turn()==="w"?"White to move":"Black to move";
+  if(game.in_checkmate()) message="Checkmate! "+(game.turn()==="w"?"Black":"White")+" wins.";
+  else if(game.in_draw()) message="Draw!";
+  else if(game.in_check()) message+=" — Check!";
 
- let status="";
+  status.textContent=message;
 
- if(game.in_checkmate()){
-  status="CHECKMATE! "+(game.turn()==="w"?"BLACK":"WHITE")+" WINS!";
- }else if(game.in_stalemate()){
-  status="DRAW BY STALEMATE";
- }else if(game.in_draw()){
-  status="DRAW!";
- }else{
-  status=(game.turn()==="w"?"WHITE":"BLACK")+" TO MOVE";
+  const captured=capturedFromHistory();
+  renderCaptured("capturedWhite",captured.w,"w");
+  renderCaptured("capturedBlack",captured.b,"b");
 
-  if(game.in_check()){
-   status+=" — CHECK!";
-  }
- }
-
- document.getElementById("status").textContent=status;
-
- document.getElementById("details").textContent=
-  game.game_over()
-   ?"Game over. Start a new game to play again."
-   :"Select one of your pieces to see its legal moves.";
-
- const history=game.history();
-
- document.getElementById("history").textContent=
-  history.length
-   ?history.map((move,i)=>
-     (i%2===0?(Math.floor(i/2)+1)+". ":"")+move
-    ).join(" ")
-   :"No moves yet.";
-
- const counts={};
-
- game.board().flat().forEach(piece=>{
-  if(piece){
-   const key=piece.color+piece.type;
-   counts[key]=(counts[key]||0)+1;
-  }
- });
-
- const captured=[];
-
- for(const color of ["w","b"]){
-  for(const type of ["p","n","b","r","q"]){
-
-   const original=type==="p"?8: type==="q"?1:2;
-   const missing=original-(counts[color+type]||0);
-
-   for(let i=0;i<missing;i++){
-    captured.push(pieceSymbols[color+type]);
-   }
-  }
- }
-
- document.getElementById("captured").textContent=
-  captured.length?captured.join(" "):"None";
-}
-
-function resetGame(){
- game.reset();
- selected=null;
- targets=[];
- renderBoard();
+  const history=game.history();
+  document.getElementById("history").textContent=
+    history.length?history.map((move,i)=>(i+1)+". "+move).join("  "):"No moves yet.";
 }
 
 function undoMove(){
- game.undo();
- selected=null;
- targets=[];
- renderBoard();
+  game.undo();
+  selected=null;
+  targets=[];
+  renderBoard();
+}
+
+function resetGame(){
+  game.reset();
+  selected=null;
+  targets=[];
+  renderBoard();
 }
 
 function flipBoard(){
- flipped=!flipped;
- renderBoard();
+  flipped=!flipped;
+  renderBoard();
 }
 
+renderGallery();
 renderBoard();
 </script>
-
 </body>
 </html>
-
