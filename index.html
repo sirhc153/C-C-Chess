@@ -5,120 +5,411 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>C-C-Chess</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+
 <style>
-body {
-  background:#151b25;
-  color:white;
-  font-family:Arial,sans-serif;
-  text-align:center;
-  padding:15px;
+*{box-sizing:border-box}
+
+body{
+ margin:0;
+ background:#302e2b;
+ color:white;
+ font-family:Arial,sans-serif;
 }
-h1 {font-size:32px}
-#board {
-  display:grid;
-  grid-template-columns:repeat(8,1fr);
-  width:min(94vw,520px);
-  margin:20px auto;
-  border:5px solid #303b49;
+
+header{
+ background:#262421;
+ padding:18px;
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
 }
-.square {
-  aspect-ratio:1;
-  display:flex;
-  justify-content:center;
-  align-items:center;
-  font-size:clamp(25px,8vw,48px);
-  cursor:pointer;
-  padding:0;
-  border:0;
+
+header h1{margin:0;font-size:25px}
+
+main{
+ max-width:1050px;
+ margin:auto;
+ padding:18px;
 }
-.light {background:#eee3cc}
-.dark {background:#789078}
-.selected {outline:4px solid #facc15;outline-offset:-4px}
-button.control {
-  padding:12px 20px;
-  border:0;
-  border-radius:9px;
-  background:#818cf8;
-  font-weight:bold;
-  margin:5px;
+
+.layout{
+ display:grid;
+ grid-template-columns:minmax(0,600px) minmax(190px,1fr);
+ gap:22px;
 }
-#status {font-size:18px}
+
+.board{
+ display:grid;
+ grid-template-columns:repeat(8,1fr);
+ width:100%;
+ border:5px solid #25231f;
+ box-shadow:0 8px 25px #0006;
+}
+
+.square{
+ aspect-ratio:1;
+ position:relative;
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ cursor:pointer;
+}
+
+.light{background:#eeeed2}
+.dark{background:#769656}
+
+.square img{
+ width:94%;
+ height:94%;
+ object-fit:contain;
+ pointer-events:none;
+ z-index:1;
+}
+
+.selected{
+ box-shadow:inset 0 0 0 5px #f6d743;
+}
+
+.dot{
+ position:absolute;
+ width:25%;
+ height:25%;
+ border-radius:50%;
+ background:#0005;
+}
+
+.capture{
+ position:absolute;
+ inset:0;
+ border:5px solid #0005;
+ border-radius:50%;
+}
+
+.panel{
+ background:#262421;
+ border-radius:10px;
+ padding:17px;
+ height:max-content;
+}
+
+.panel h2{
+ font-size:19px;
+ margin-top:0;
+}
+
+#status{
+ font-size:18px;
+ font-weight:bold;
+ line-height:1.4;
+}
+
+#details{
+ color:#ccc;
+ line-height:1.5;
+}
+
+button{
+ border:0;
+ border-radius:7px;
+ background:#81a64b;
+ color:white;
+ padding:12px 15px;
+ font-weight:bold;
+ font-size:14px;
+ cursor:pointer;
+}
+
+.controls{
+ display:flex;
+ gap:8px;
+ flex-wrap:wrap;
+ margin-top:15px;
+}
+
+.controls button:nth-child(2){background:#555}
+.controls button:nth-child(3){background:#555}
+
+#history{
+ line-height:1.7;
+ overflow-wrap:anywhere;
+ color:#ddd;
+}
+
+#captured{
+ font-size:25px;
+ letter-spacing:3px;
+}
+
+footer{
+ color:#aaa;
+ text-align:center;
+ padding:20px;
+ font-size:12px;
+}
+
+@media(max-width:700px){
+ .layout{grid-template-columns:1fr}
+ main{padding:10px}
+ .panel{margin-top:5px}
+}
 </style>
 </head>
+
 <body>
-<h1>C-C-Chess</h1>
-<p id="status">White to move</p>
-<div id="board"></div>
-<button class="control" onclick="newGame()">New Game</button>
-<button class="control" onclick="flip()">Flip Board</button>
-<p>Tap one of your pieces, then tap a square to move it.</p>
+
+<header>
+ <h1>C-C-Chess</h1>
+ <span>Version 2</span>
+</header>
+
+<main>
+ <div class="layout">
+
+  <section>
+   <div id="board" class="board"></div>
+
+   <div class="controls">
+    <button onclick="resetGame()">New Game</button>
+    <button onclick="undoMove()">Undo</button>
+    <button onclick="flipBoard()">Flip Board</button>
+   </div>
+  </section>
+
+  <aside class="panel">
+   <h2>Game Status</h2>
+   <p id="status">White to move</p>
+   <p id="details">Select a piece to see its legal moves.</p>
+
+   <hr>
+
+   <h2>Captured Pieces</h2>
+   <p id="captured">None</p>
+
+   <hr>
+
+   <h2>Move History</h2>
+   <p id="history">No moves yet.</p>
+  </aside>
+
+ </div>
+</main>
+
+<footer>
+ C-C-Chess · Your rules. Your board.
+</footer>
 
 <script>
-const symbols = {
- wK:"♔",wQ:"♕",wR:"♖",wB:"♗",wN:"♘",wP:"♙",
- bK:"♚",bQ:"♛",bR:"♜",bB:"♝",bN:"♞",bP:"♟"
+const game = new Chess();
+
+let selected = null;
+let targets = [];
+let flipped = false;
+
+const boardElement = document.getElementById("board");
+
+const pieceImages = {
+ wp:"wP",wn:"wN",wb:"wB",wr:"wR",wq:"wQ",wk:"wK",
+ bp:"bP",bn:"bN",bb:"bB",br:"bR",bq:"bQ",bk:"bK"
 };
 
-let board,turn="w",selected=null,flipped=false;
+const pieceSymbols = {
+ wp:"♙",wn:"♘",wb:"♗",wr:"♖",wq:"♕",wk:"♔",
+ bp:"♟",bn:"♞",bb:"♝",br:"♜",bq:"♛",bk:"♚"
+};
 
-function newGame(){
- board=[
- ["bR","bN","bB","bQ","bK","bB","bN","bR"],
- Array(8).fill("bP"),
- Array(8).fill(null),
- Array(8).fill(null),
- Array(8).fill(null),
- Array(8).fill(null),
- Array(8).fill("wP"),
- ["wR","wN","wB","wQ","wK","wB","wN","wR"]
- ];
- turn="w";selected=null;render();
-}
+function renderBoard(){
+ boardElement.innerHTML="";
 
-function render(){
- const el=document.getElementById("board");
- el.innerHTML="";
- for(let i=0;i<8;i++){
-  for(let j=0;j<8;j++){
-   let r=flipped?7-i:i,c=flipped?7-j:j;
-   let sq=document.createElement("button");
-   sq.className="square "+((r+c)%2?"dark":"light");
-   sq.textContent=board[r][c]?symbols[board[r][c]]:"";
-   if(selected&&selected.r===r&&selected.c===c)
-    sq.classList.add("selected");
-   sq.onclick=()=>tap(r,c);
-   el.appendChild(sq);
+ const position=game.board();
+
+ for(let r=0;r<8;r++){
+  for(let c=0;c<8;c++){
+
+   const rr=flipped?7-r:r;
+   const cc=flipped?7-c:c;
+
+   const piece=position[rr][cc];
+   const squareName="abcdefgh"[cc]+(8-rr);
+
+   const square=document.createElement("div");
+
+   square.className="square "+
+    ((rr+cc)%2===0?"light":"dark");
+
+   if(selected===squareName){
+    square.classList.add("selected");
+   }
+
+   if(targets.includes(squareName)){
+    const marker=document.createElement("div");
+    marker.className=piece?"capture":"dot";
+    square.appendChild(marker);
+   }
+
+   if(piece){
+    const img=document.createElement("img");
+
+    const key=piece.color+piece.type;
+
+    img.src=
+     "https://chessboardjs.com/img/chesspieces/wikipedia/"+
+     pieceImages[key]+".png";
+
+    img.alt=key;
+    img.onerror=()=>{
+     img.remove();
+     square.textContent=pieceSymbols[key];
+    };
+
+    square.appendChild(img);
+   }
+
+   square.onclick=()=>handleSquare(squareName);
+
+   boardElement.appendChild(square);
   }
  }
- document.getElementById("status").textContent=
- (turn==="w"?"White":"Black")+" to move";
+
+ updateInformation();
 }
 
-function tap(r,c){
- let piece=board[r][c];
- if(!selected){
-  if(piece&&piece[0]===turn)selected={r,c};
+function handleSquare(square){
+ if(game.game_over())return;
+
+ const piece=game.get(square);
+
+ if(selected && targets.includes(square)){
+
+  let promotion="q";
+
+  if(game.get(selected)?.type==="p" &&
+    (square[1]==="8" || square[1]==="1")){
+
+   promotion=(prompt(
+    "Promote to Queen (q), Rook (r), Bishop (b), or Knight (n)?",
+    "q"
+   )||"q").toLowerCase();
+
+   if(!["q","r","b","n"].includes(promotion)){
+    promotion="q";
+   }
+  }
+
+  try{
+   game.move({
+    from:selected,
+    to:square,
+    promotion:promotion
+   });
+  }catch(error){}
+
+  selected=null;
+  targets=[];
+  renderBoard();
+  return;
+ }
+
+ if(piece && piece.color===game.turn()){
+  selected=square;
+
+  targets=game.moves({
+   square:square,
+   verbose:true
+  }).map(move=>move.to);
+
  }else{
-  let old=board[selected.r][selected.c];
-  if(piece&&piece[0]===turn){
-   selected={r,c};
-  }else if(selected.r===r&&selected.c===c){
-   selected=null;
-  }else{
-   board[r][c]=old;
-   board[selected.r][selected.c]=null;
-   selected=null;
-   turn=turn==="w"?"b":"w";
+  selected=null;
+  targets=[];
+ }
+
+ renderBoard();
+}
+
+function updateInformation(){
+
+ let status="";
+
+ if(game.in_checkmate()){
+  status="CHECKMATE! "+(game.turn()==="w"?"BLACK":"WHITE")+" WINS!";
+ }else if(game.in_stalemate()){
+  status="DRAW BY STALEMATE";
+ }else if(game.in_draw()){
+  status="DRAW!";
+ }else{
+  status=(game.turn()==="w"?"WHITE":"BLACK")+" TO MOVE";
+
+  if(game.in_check()){
+   status+=" — CHECK!";
   }
  }
- render();
+
+ document.getElementById("status").textContent=status;
+
+ document.getElementById("details").textContent=
+  game.game_over()
+   ?"Game over. Start a new game to play again."
+   :"Select one of your pieces to see its legal moves.";
+
+ const history=game.history();
+
+ document.getElementById("history").textContent=
+  history.length
+   ?history.map((move,i)=>
+     (i%2===0?(Math.floor(i/2)+1)+". ":"")+move
+    ).join(" ")
+   :"No moves yet.";
+
+ const counts={};
+
+ game.board().flat().forEach(piece=>{
+  if(piece){
+   const key=piece.color+piece.type;
+   counts[key]=(counts[key]||0)+1;
+  }
+ });
+
+ const captured=[];
+
+ for(const color of ["w","b"]){
+  for(const type of ["p","n","b","r","q"]){
+
+   const original=type==="p"?8: type==="q"?1:2;
+   const missing=original-(counts[color+type]||0);
+
+   for(let i=0;i<missing;i++){
+    captured.push(pieceSymbols[color+type]);
+   }
+  }
+ }
+
+ document.getElementById("captured").textContent=
+  captured.length?captured.join(" "):"None";
 }
 
-function flip(){
- flipped=!flipped;render();
+function resetGame(){
+ game.reset();
+ selected=null;
+ targets=[];
+ renderBoard();
 }
 
-newGame();
+function undoMove(){
+ game.undo();
+ selected=null;
+ targets=[];
+ renderBoard();
+}
+
+function flipBoard(){
+ flipped=!flipped;
+ renderBoard();
+}
+
+renderBoard();
 </script>
+
 </body>
 </html>
+
