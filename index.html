@@ -14,53 +14,70 @@ h1{margin:0;font-size:27px}
 main{max-width:1000px;margin:auto;padding:15px}
 .layout{display:grid;grid-template-columns:minmax(0,600px) minmax(190px,1fr);gap:18px}
 #board{width:100%;aspect-ratio:1;display:grid;grid-template-columns:repeat(8,1fr);border:5px solid #262421}
-.square{position:relative;display:flex;align-items:center;justify-content:center;aspect-ratio:1}
+.square{position:relative;display:flex;align-items:center;justify-content:center;aspect-ratio:1;cursor:pointer}
 .light{background:#eeeed2}.dark{background:#769656}
 .square.selected{background:#f6f669}
-.square.target:after{content:"";width:27%;height:27%;border-radius:50%;background:#0005;position:absolute}
+.square.target:after{content:"";width:25%;height:25%;border-radius:50%;background:#0005;position:absolute}
 .square img{width:91%;height:91%;object-fit:contain;z-index:1;pointer-events:none}
-.square span{position:absolute;bottom:2px;left:3px;font-size:10px;color:#555}
 .panel{background:#262421;border-radius:7px;padding:14px;margin-bottom:13px}
 .panel h2{font-size:17px;margin:0 0 10px}
 button{background:#769656;color:white;border:0;border-radius:5px;padding:10px 13px;margin:3px;cursor:pointer;font-weight:bold}
-button:hover{filter:brightness(1.15)}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.secondary{background:#555}
 #status{font-weight:bold;margin-bottom:10px}
 #history{max-height:180px;overflow:auto;font-size:13px;line-height:1.8}
 .captured-row{display:flex;flex-wrap:wrap;gap:4px;min-height:35px}
 .captured-row img{width:29px;height:29px;object-fit:contain}
 .small-label{font-size:12px;color:#aaa;margin:8px 0 4px}
-.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:10px}
+#setup{background:#3a3732;border:1px solid #716c62;border-radius:8px;padding:15px;margin-bottom:15px}
+#setup h2{margin-top:0;font-size:19px}
+#setup p{line-height:1.5;font-size:14px}
+#handoff{background:#514c42;border-radius:7px;padding:12px;margin:10px 0}
+.hidden{display:none!important}
+.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:10px}
 .custom-card{background:#393632;border-radius:7px;padding:9px;text-align:center}
-.custom-card svg{width:75px;height:90px;display:block;margin:auto}
+.custom-card svg{width:70px;height:85px;display:block;margin:auto}
 .custom-card strong{font-size:13px}
 .direction-demo{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;margin-top:8px}
-.direction-demo svg{width:47px;height:55px;background:#eee;border-radius:4px}
+.direction-demo svg{width:48px;height:55px;background:#eee;border-radius:4px}
 @media(max-width:700px){.layout{grid-template-columns:1fr}main{padding:9px}}
 </style>
 </head>
 <body>
 <header><h1>C-C-Chess</h1></header>
+
 <main>
+<div id="setup">
+<h2>Secret King Selection</h2>
+<p id="setupText">White: select one of your own pieces to become your Secret King. You cannot select your actual King.</p>
+<div id="handoff" class="hidden">
+<strong id="handoffText">Pass the device to Black.</strong>
+<button id="continueSetup" onclick="continueSelection()">Continue</button>
+</div>
+<button id="confirmSecret" onclick="confirmSecret()" disabled>Confirm Secret King</button>
+</div>
+
 <div class="layout">
 <section>
 <div id="board"></div>
 <div class="panel">
-<div id="status">White to move</div>
-<button onclick="undoMove()">Undo</button>
+<div id="status">Choose your Secret Kings first.</div>
+<button onclick="undoMove()" id="undoButton" disabled>Undo</button>
 <button onclick="resetGame()">New Game</button>
 <button onclick="flipBoard()">Flip Board</button>
 </div>
 </section>
+
 <aside>
 <div class="panel">
 <h2>Captured White Pieces</h2>
 <div id="capturedWhite" class="captured-row"></div>
-<div class="small-label">Pieces captured by Black</div>
+<div class="small-label">Captured by Black</div>
 </div>
 <div class="panel">
 <h2>Captured Black Pieces</h2>
 <div id="capturedBlack" class="captured-row"></div>
-<div class="small-label">Pieces captured by White</div>
+<div class="small-label">Captured by White</div>
 </div>
 <div class="panel">
 <h2>Move History</h2>
@@ -71,21 +88,17 @@ button:hover{filter:brightness(1.15)}
 
 <div class="panel">
 <h2>Custom Piece Designs</h2>
+<p style="font-size:13px;color:#aaa">Simplified designs intended to match the traditional chess-piece artwork.</p>
 <div class="gallery" id="gallery"></div>
-<h2 style="margin-top:18px">Crusader Shield Direction</h2>
-<p style="font-size:13px;color:#bbb">The shield artwork can face the direction of the Crusader's most recent move.</p>
+<h2 style="margin-top:18px">Crusader Shield Directions</h2>
+<p style="font-size:13px;color:#aaa">The shield is a simple top-down shape in front of the Crusader. Its direction represents the direction of the Crusader's last move.</p>
 <div class="direction-demo" id="directionDemo"></div>
 </div>
 </main>
 
 <script>
 const game = new Chess();
-let selected = null;
-let targets = [];
-let flipped = false;
-
-const pieceBase =
-"https://chessboardjs.com/img/chesspieces/wikipedia/";
+const pieceBase = "https://chessboardjs.com/img/chesspieces/wikipedia/";
 
 const imageNames = {
 wp:"wP",wn:"wN",wb:"wB",wr:"wR",wq:"wQ",wk:"wK",
@@ -99,157 +112,154 @@ p:"Pawn",n:"Knight",b:"Bishop",r:"Rook",q:"Queen",k:"King"
 const files = ["a","b","c","d","e","f","g","h"];
 const ranks = ["8","7","6","5","4","3","2","1"];
 
-function customSVG(type,color="white",facing="up"){
-  const fill = color==="white" ? "#f5f0df" : "#292929";
-  const stroke = color==="white" ? "#252525" : "#e5dfce";
-  const common = `fill="${fill}" stroke="${stroke}" stroke-width="3" stroke-linejoin="round"`;
-  const base = `<ellipse cx="50" cy="91" rx="32" ry="6" ${common}/>`;
+let selected = null;
+let targets = [];
+let flipped = false;
+let setupPhase = "white";
+let setupSelected = null;
+let secretSquares = {w:null,b:null};
+let gameOver = false;
+let winner = null;
+let snapshots = [];
+let moveHistory = [];
+
+function customSVG(type,color="white",direction="up"){
+  const fill = color==="white"?"#f2eddd":"#292929";
+  const stroke = color==="white"?"#292929":"#e8e1d0";
+  const base = `<path d="M20 88 Q50 82 80 88 L75 95 L25 95 Z" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/>`;
   let figure = "";
 
   if(type==="apostle"){
-    figure = `
-    <path d="M50 12 L50 22 M40 17 L60 17" ${common}/>
-    <circle cx="50" cy="27" r="11" ${common}/>
-    <path d="M39 40 Q50 34 61 40 L72 83 L28 83 Z" ${common}/>
-    <path d="M39 48 L24 73 M61 48 L76 73" fill="none" stroke="${stroke}" stroke-width="5" stroke-linecap="round"/>
-    <path d="M50 42 L50 79" fill="none" stroke="${stroke}" stroke-width="2"/>`;
+    figure=`
+      <circle cx="50" cy="20" r="10" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/>
+      <path d="M40 33 Q50 29 60 33 L69 78 L31 78 Z" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/>
+      <path d="M31 78 L69 78 L74 87 L26 87 Z" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/>
+    `;
   }
-  else if(type==="crusader"){
-    const rotations = {
+
+  if(type==="crusader"){
+    const angles={
       up:0,upRight:45,right:90,downRight:135,
       down:180,downLeft:225,left:270,upLeft:315
     };
-    const angle = rotations[facing] ?? 0;
-    figure = `
-    <circle cx="50" cy="23" r="10" ${common}/>
-    <path d="M39 37 L61 37 L68 75 L32 75 Z" ${common}/>
-    <path d="M39 42 L25 67 M61 42 L75 67" fill="none" stroke="${stroke}" stroke-width="6" stroke-linecap="round"/>
-    <path d="M36 75 L32 87 M64 75 L68 87" fill="none" stroke="${stroke}" stroke-width="7"/>
-    <g transform="rotate(${angle} 50 56)">
-      <path d="M50 39 L63 47 L61 66 Q50 78 39 66 L37 47 Z"
-      fill="${color==="white"?"#b7b19e":"#8a8a8a"}" stroke="${stroke}" stroke-width="3"/>
-      <path d="M50 44 L50 69 M41 56 L59 56" stroke="${stroke}" stroke-width="2"/>
-    </g>`;
+    figure=`
+      <circle cx="50" cy="20" r="9" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/>
+      <path d="M40 32 Q50 29 60 32 L66 72 L34 72 Z" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/>
+      <path d="M35 72 L65 72 L72 86 L28 86 Z" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/>
+      <g transform="rotate(${angles[direction]||0} 50 55)">
+        <path d="M50 43 L59 51 L57 65 L50 70 L43 65 L41 51 Z"
+        fill="${color==="white"?"#c9c1ae":"#777"}" stroke="${stroke}" stroke-width="2.5"/>
+      </g>
+    `;
   }
-  else if(type==="necromancer"){
-    figure = `
-    <path d="M50 12 L50 23 M38 20 L62 20" ${common}/>
-    <circle cx="50" cy="29" r="9" ${common}/>
-    <path d="M39 40 L61 40 L71 83 L29 83 Z" ${common}/>
-    <circle cx="50" cy="53" r="3" fill="${stroke}"/>
-    <circle cx="43" cy="64" r="3" fill="${stroke}"/>
-    <circle cx="57" cy="64" r="3" fill="${stroke}"/>`;
+
+  if(type==="necromancer"){
+    figure=`
+      <path d="M50 10 L63 29 L37 29 Z" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/>
+      <path d="M39 34 Q50 29 61 34 L69 79 L31 79 Z" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/>
+      <path d="M31 79 L69 79 L75 88 L25 88 Z" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/>
+      <circle cx="50" cy="49" r="2.5" fill="${stroke}"/>
+      <circle cx="44" cy="60" r="2.5" fill="${stroke}"/>
+      <circle cx="56" cy="60" r="2.5" fill="${stroke}"/>
+    `;
   }
-  else if(type==="bomber"){
-    figure = `
-    <circle cx="50" cy="40" r="16" ${common}/>
-    <path d="M45 24 Q38 13 48 10 Q57 8 56 18" fill="none" stroke="${stroke}" stroke-width="4"/>
-    <path d="M50 57 L50 81 L35 81 L35 88 L65 88 L65 81 L50 81" ${common}/>`;
+
+  if(type==="bomber"){
+    figure=`
+      <circle cx="50" cy="34" r="15" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/>
+      <path d="M47 18 Q42 9 52 7" fill="none" stroke="${stroke}" stroke-width="3"/>
+      <path d="M39 52 L61 52 L67 83 L33 83 Z" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/>
+    `;
   }
-  else if(type==="fortress"){
-    figure = `
-    <path d="M27 38 L27 22 L39 22 L39 31 L50 31 L50 22 L62 22 L62 31 L73 31 L73 22 L85 22 L85 38 Z" ${common}/>
-    <path d="M31 39 L69 39 L74 84 L26 84 Z" ${common}/>
-    <path d="M40 52 L40 72 M60 52 L60 72" stroke="${stroke}" stroke-width="4"/>`;
+
+  if(type==="fortress"){
+    figure=`
+      <path d="M28 29 L28 15 L40 15 L40 25 L50 25 L50 15 L62 15 L62 25 L72 25 L72 15 L84 15 L84 29 Z" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/>
+      <path d="M32 30 L68 30 L73 83 L27 83 Z" fill="${fill}" stroke="${stroke}" stroke-width="2.5"/>
+    `;
   }
+
   return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">${base}${figure}</svg>`;
 }
 
-// Stores the direction of a Crusader's last move.
-// Directions are named from the Crusader's perspective on the board.
-function getMoveDirection(from,to){
-  const dx = to.charCodeAt(0)-from.charCodeAt(0);
-  const dy = Number(to[1])-Number(from[1]);
-  if(dx===0 && dy<0) return "up";
-  if(dx>0 && dy<0) return "upRight";
-  if(dx>0 && dy===0) return "right";
-  if(dx>0 && dy>0) return "downRight";
-  if(dx===0 && dy>0) return "down";
-  if(dx<0 && dy>0) return "downLeft";
-  if(dx<0 && dy===0) return "left";
-  if(dx<0 && dy<0) return "upLeft";
-  return "up";
-}
-
-// Custom piece artwork gallery
 function renderGallery(){
-  const pieces = [
+  const pieces=[
     ["apostle","Apostle"],
     ["crusader","Crusader"],
     ["necromancer","Necromancer"],
     ["bomber","Bomber"],
     ["fortress","Fortress"]
   ];
-  document.getElementById("gallery").innerHTML = pieces.map(([type,name])=>`
+
+  document.getElementById("gallery").innerHTML=pieces.map(([type,name])=>`
     <div class="custom-card">
       ${customSVG(type,"white")}
       <strong>${name}</strong>
     </div>
   `).join("");
 
-  const directions = [
+  const directions=[
     "up","upRight","right","downRight",
     "down","downLeft","left","upLeft"
   ];
-  document.getElementById("directionDemo").innerHTML =
-    directions.map(direction=>customSVG("crusader","white",direction)).join("");
+
+  document.getElementById("directionDemo").innerHTML=directions.map(
+    d=>customSVG("crusader","white",d)
+  ).join("");
 }
 
 function renderBoard(){
-  const board = document.getElementById("board");
-  board.innerHTML = "";
-  const rowOrder = flipped ? [...ranks].reverse() : ranks;
-  const colOrder = flipped ? [...files].reverse() : files;
+  const board=document.getElementById("board");
+  board.innerHTML="";
+
+  const rowOrder=flipped?[...ranks].reverse():ranks;
+  const colOrder=flipped?[...files].reverse():files;
 
   rowOrder.forEach((rank,r)=>{
     colOrder.forEach((file,c)=>{
-      const square = file+rank;
-      const element = document.createElement("div");
-      element.className = "square "+((r+c)%2===0?"light":"dark");
-      if(selected===square) element.classList.add("selected");
-      if(targets.includes(square)) element.classList.add("target");
+      const square=file+rank;
+      const element=document.createElement("div");
+      element.className="square "+((r+c)%2===0?"light":"dark");
 
-      const piece = game.get(square);
+      if(selected===square||setupSelected===square)
+        element.classList.add("selected");
+
+      if(targets.includes(square))
+        element.classList.add("target");
+
+      const piece=game.get(square);
       if(piece){
-        const img = document.createElement("img");
-        img.src = pieceBase+imageNames[piece.color+piece.type]+".png";
-        img.alt = piece.color+" "+pieceNames[piece.type];
+        const img=document.createElement("img");
+        img.src=pieceBase+imageNames[piece.color+piece.type]+".png";
+        img.alt=piece.color+" "+pieceNames[piece.type];
         element.appendChild(img);
       }
-      element.onclick = ()=>handleSquare(square);
+
+      element.onclick=()=>handleSquare(square);
       board.appendChild(element);
     });
   });
+
   updateInformation();
 }
 
 function handleSquare(square){
-  if(selected && targets.includes(square)){
-    let move = null;
-    const piece = game.get(selected);
-    let promotion = "q";
-
-    if(piece && piece.type==="p" &&
-       (square[1]==="1" || square[1]==="8")){
-      const choice = prompt("Promote to: Queen (q), Rook (r), Bishop (b), or Knight (n)","q");
-      promotion = ["q","r","b","n"].includes((choice||"q").toLowerCase())
-        ? choice.toLowerCase() : "q";
-    }
-
-    try{
-      move = game.move({from:selected,to:square,promotion});
-    }catch(e){move=null;}
-
-    selected=null;
-    targets=[];
-    renderBoard();
+  if(setupPhase!=="playing"){
+    selectSecret(square);
     return;
   }
 
-  const piece = game.get(square);
-  if(piece && piece.color===game.turn()){
+  if(gameOver)return;
+
+  if(selected&&targets.includes(square)){
+    makeMove(selected,square);
+    return;
+  }
+
+  const piece=game.get(square);
+  if(piece&&piece.color===game.turn()){
     selected=square;
-    targets=game.moves({square,verbose:true}).map(m=>m.to);
+    targets=getLegalMoves().filter(m=>m.from===square).map(m=>m.to);
   }else{
     selected=null;
     targets=[];
@@ -257,22 +267,228 @@ function handleSquare(square){
   renderBoard();
 }
 
-function capturedFromHistory(){
-  const history = game.history({verbose:true});
-  const captured = {w:[],b:[]};
+function selectSecret(square){
+  if(setupPhase==="handoff")return;
 
-  history.forEach(move=>{
+  const piece=game.get(square);
+  const color=setupPhase==="white"?"w":"b";
+
+  if(!piece||piece.color!==color||piece.type==="k"){
+    setupSelected=null;
+    document.getElementById("confirmSecret").disabled=true;
+    renderBoard();
+    return;
+  }
+
+  setupSelected=square;
+  document.getElementById("confirmSecret").disabled=false;
+  renderBoard();
+}
+
+function confirmSecret(){
+  if(!setupSelected)return;
+
+  if(setupPhase==="white"){
+    secretSquares.w=setupSelected;
+    setupSelected=null;
+    setupPhase="handoff";
+
+    document.getElementById("setupText").textContent=
+      "White's Secret King has been selected.";
+
+    document.getElementById("handoff").classList.remove("hidden");
+    document.getElementById("handoffText").textContent=
+      "Pass the device to Black. White's selection is no longer highlighted.";
+
+    document.getElementById("confirmSecret").classList.add("hidden");
+    renderBoard();
+    return;
+  }
+
+  if(setupPhase==="black"){
+    secretSquares.b=setupSelected;
+    setupSelected=null;
+    setupPhase="playing";
+
+    document.getElementById("setup").classList.add("hidden");
+    selected=null;
+    targets=[];
+    renderBoard();
+  }
+}
+
+function continueSelection(){
+  setupPhase="black";
+  document.getElementById("handoff").classList.add("hidden");
+  document.getElementById("confirmSecret").classList.remove("hidden");
+  document.getElementById("confirmSecret").disabled=true;
+  document.getElementById("setupText").textContent=
+    "Black: select one of your own pieces to become your Secret King. You cannot select your actual King.";
+  renderBoard();
+}
+
+function squareAttacked(board,target,byColor){
+  const row=Number(target[1])-1;
+  const col=target.charCodeAt(0)-97;
+
+  function pieceAt(r,c){
+    if(r<0||r>7||c<0||c>7)return null;
+    return board[r][c];
+  }
+
+  for(let r=0;r<8;r++){
+    for(let c=0;c<8;c++){
+      const p=pieceAt(r,c);
+      if(!p||p.color!==byColor)continue;
+
+      const type=p.type;
+      const dr=row-r;
+      const dc=col-c;
+
+      if(type==="p"){
+        const direction=byColor==="w"?-1:1;
+        if(dr===direction&&Math.abs(dc)===1)return true;
+      }
+
+      if(type==="n"){
+        if((Math.abs(dr)===2&&Math.abs(dc)===1)||
+           (Math.abs(dr)===1&&Math.abs(dc)===2))return true;
+      }
+
+      if(type==="k"){
+        if(Math.max(Math.abs(dr),Math.abs(dc))===1)return true;
+      }
+
+      if(type==="b"||type==="r"||type==="q"){
+        const diagonal=Math.abs(dr)===Math.abs(dc)&&dr!==0;
+        const straight=(dr===0&&dc!==0)||(dc===0&&dr!==0);
+
+        if(type==="b"&&!diagonal)continue;
+        if(type==="r"&&!straight)continue;
+        if(type==="q"&&!diagonal&&!straight)continue;
+
+        const stepR=Math.sign(dr);
+        const stepC=Math.sign(dc);
+        let rr=r+stepR,cc=c+stepC;
+        let blocked=false;
+
+        while(rr!==row||cc!==col){
+          if(pieceAt(rr,cc)){blocked=true;break;}
+          rr+=stepR;
+          cc+=stepC;
+        }
+
+        if(!blocked)return true;
+      }
+    }
+  }
+  return false;
+}
+
+function getLegalMoves(){
+  if(gameOver)return [];
+
+  const moves=game.moves({verbose:true});
+  return moves.filter(move=>{
+    const capturedSecret=
+      (move.to===secretSquares.w&&move.color==="b")||
+      (move.to===secretSquares.b&&move.color==="w");
+
+    if(capturedSecret)return true;
+
+    const test=new Chess(game.fen());
+    test.move({
+      from:move.from,
+      to:move.to,
+      promotion:move.promotion
+    });
+
+    const board=test.board();
+
+    let whiteSecret=secretSquares.w;
+    let blackSecret=secretSquares.b;
+
+    if(move.from===whiteSecret)whiteSecret=move.to;
+    if(move.from===blackSecret)blackSecret=move.to;
+
+    if(whiteSecret&&squareAttacked(board,whiteSecret,"b"))return false;
+    if(blackSecret&&squareAttacked(board,blackSecret,"w"))return false;
+
+    return true;
+  });
+}
+
+function makeMove(from,to){
+  const moves=getLegalMoves().filter(m=>m.from===from&&m.to===to);
+  if(!moves.length)return;
+
+  let promotion="q";
+
+  if(moves.some(m=>m.promotion)){
+    const choice=prompt(
+      "Promote to Queen (q), Rook (r), Bishop (b), or Knight (n):","q"
+    );
+    promotion=["q","r","b","n"].includes((choice||"q").toLowerCase())
+      ?choice.toLowerCase():"q";
+  }
+
+  const movingColor=game.turn();
+  const capturedSecret=
+    (to===secretSquares.w&&movingColor==="b")||
+    (to===secretSquares.b&&movingColor==="w");
+
+  snapshots.push({
+    secrets:{...secretSquares},
+    gameOver,
+    winner,
+    history:[...moveHistory]
+  });
+
+  let move;
+  try{
+    move=game.move({from,to,promotion});
+  }catch(e){
+    snapshots.pop();
+    return;
+  }
+
+  if(!move){
+    snapshots.pop();
+    return;
+  }
+
+  if(from===secretSquares.w)secretSquares.w=to;
+  if(from===secretSquares.b)secretSquares.b=to;
+
+  moveHistory.push(move);
+
+  if(capturedSecret){
+    gameOver=true;
+    winner=movingColor==="w"?"White":"Black";
+  }
+
+  selected=null;
+  targets=[];
+  renderBoard();
+}
+
+function capturedFromHistory(){
+  const captured={w:[],b:[]};
+
+  moveHistory.forEach(move=>{
     if(move.captured){
-      const capturedColor = move.color==="w"?"b":"w";
-      captured[capturedColor].push(move.captured);
+      const color=move.color==="w"?"b":"w";
+      captured[color].push(move.captured);
     }
   });
+
   return captured;
 }
 
-function renderCaptured(containerId,pieces,color){
-  const container=document.getElementById(containerId);
+function renderCaptured(id,pieces,color){
+  const container=document.getElementById(id);
   container.innerHTML="";
+
   pieces.forEach(type=>{
     const img=document.createElement("img");
     img.src=pieceBase+imageNames[color+type]+".png";
@@ -284,24 +500,44 @@ function renderCaptured(containerId,pieces,color){
 
 function updateInformation(){
   const status=document.getElementById("status");
-  let message=game.turn()==="w"?"White to move":"Black to move";
-  if(game.in_checkmate()) message="Checkmate! "+(game.turn()==="w"?"Black":"White")+" wins.";
-  else if(game.in_draw()) message="Draw!";
-  else if(game.in_check()) message+=" — Check!";
+  const undoButton=document.getElementById("undoButton");
 
-  status.textContent=message;
+  undoButton.disabled=setupPhase!=="playing"||snapshots.length===0;
+
+  if(setupPhase!=="playing"){
+    status.textContent="Select your Secret Kings before playing.";
+  }else if(gameOver){
+    status.textContent="Secret King captured! "+winner+" wins!";
+  }else if(game.in_checkmate()){
+    status.textContent="Checkmate! "+(game.turn()==="w"?"Black":"White")+" wins.";
+  }else if(game.in_draw()){
+    status.textContent="Draw!";
+  }else{
+    status.textContent=(game.turn()==="w"?"White":"Black")+" to move"+
+      (game.in_check()?" — Check!":"");
+  }
 
   const captured=capturedFromHistory();
   renderCaptured("capturedWhite",captured.w,"w");
-  renderCaptured("capturedBlack",captured.b,"b");
+  renderCaptured("capturedBlack",captured.b);
 
-  const history=game.history();
   document.getElementById("history").textContent=
-    history.length?history.map((move,i)=>(i+1)+". "+move).join("  "):"No moves yet.";
+    moveHistory.length
+      ?moveHistory.map((m,i)=>(i+1)+". "+m.san).join("  ")
+      :"No moves yet.";
 }
 
 function undoMove(){
+  if(!snapshots.length||setupPhase!=="playing")return;
+
   game.undo();
+
+  const previous=snapshots.pop();
+  secretSquares={...previous.secrets};
+  gameOver=previous.gameOver;
+  winner=previous.winner;
+  moveHistory=[...previous.history];
+
   selected=null;
   targets=[];
   renderBoard();
@@ -311,6 +547,23 @@ function resetGame(){
   game.reset();
   selected=null;
   targets=[];
+  flipped=false;
+  setupSelected=null;
+  secretSquares={w:null,b:null};
+  gameOver=false;
+  winner=null;
+  snapshots=[];
+  moveHistory=[];
+  setupPhase="white";
+
+  document.getElementById("setup").classList.remove("hidden");
+  document.getElementById("handoff").classList.add("hidden");
+  document.getElementById("confirmSecret").classList.remove("hidden");
+  document.getElementById("confirmSecret").disabled=true;
+
+  document.getElementById("setupText").textContent=
+    "White: select one of your own pieces to become your Secret King. You cannot select your actual King.";
+
   renderBoard();
 }
 
